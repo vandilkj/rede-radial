@@ -15,7 +15,7 @@ Desenvolvido como trabalho da disciplina de Smart Grids (tema: Self Healing na D
 
 ## Download
 
-O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.0.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os quatro exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
+O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.1.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os quatro exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
 
 ## Execução a partir do código
 
