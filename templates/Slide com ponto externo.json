@@ -1,0 +1,97 @@
+{
+  "versao": 1,
+  "nos": [
+    {
+      "id": "SE",
+      "x": 0.1,
+      "y": 0.39
+    },
+    {
+      "id": 2,
+      "x": 0.31,
+      "y": 0.39
+    },
+    {
+      "id": 3,
+      "x": 0.52,
+      "y": 0.39
+    },
+    {
+      "id": 4,
+      "x": 0.73,
+      "y": 0.39
+    },
+    {
+      "id": 5,
+      "x": 0.31,
+      "y": 0.73
+    },
+    {
+      "id": "externo:1",
+      "x": 0.92,
+      "y": 0.39
+    }
+  ],
+  "trechos": [
+    {
+      "de": "SE",
+      "para": 2,
+      "falha": {
+        "taxa_por_ano": "1",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 2,
+      "para": 3,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "1",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 3,
+      "para": 4,
+      "falha": {
+        "taxa_por_ano": "1",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 2,
+      "para": 5,
+      "dispositivo": "FU",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "1",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 4,
+      "para": "externo:1",
+      "dispositivo": "NA",
+      "fechado": false
+    }
+  ],
+  "continuidade": {
+    "ts_h": "0,01",
+    "tt_h": "0,02",
+    "automatico": false,
+    "nota": "Neste exemplo, as taxas e os tempos iniciais são ilustrativos.",
+    "falha_se": {
+      "taxa_por_ano": "2",
+      "reparo_h": "4"
+    },
+    "nf": [
+      2,
+      3
+    ],
+    "na": [
+      4,
+      "externo:1"
+    ]
+  }
+}

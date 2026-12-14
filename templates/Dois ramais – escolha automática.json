@@ -1,0 +1,138 @@
+{
+  "versao": 1,
+  "nos": [
+    {
+      "id": "SE",
+      "x": 0.08,
+      "y": 0.5
+    },
+    {
+      "id": 1,
+      "x": 0.27,
+      "y": 0.5,
+      "nome": "Central",
+      "potencia_kva": 225
+    },
+    {
+      "id": 2,
+      "x": 0.48,
+      "y": 0.26,
+      "nome": "Escola",
+      "potencia_kva": 150
+    },
+    {
+      "id": 3,
+      "x": 0.7,
+      "y": 0.26,
+      "nome": "Biblioteca",
+      "potencia_kva": 75
+    },
+    {
+      "id": "externo:1",
+      "x": 0.91,
+      "y": 0.26
+    },
+    {
+      "id": 4,
+      "x": 0.48,
+      "y": 0.74,
+      "nome": "Oficina",
+      "potencia_kva": 112.5
+    },
+    {
+      "id": 5,
+      "x": 0.7,
+      "y": 0.74,
+      "nome": "Poço",
+      "potencia_kva": 75
+    },
+    {
+      "id": "externo:2",
+      "x": 0.91,
+      "y": 0.74
+    }
+  ],
+  "trechos": [
+    {
+      "de": "SE",
+      "para": 1,
+      "comprimento_km": 2.5,
+      "falha": {
+        "taxa_por_ano": "1,5",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 2,
+      "comprimento_km": 1.5,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "0,9",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 2,
+      "para": 3,
+      "comprimento_km": 1.2,
+      "falha": {
+        "taxa_por_ano": "0,72",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 4,
+      "comprimento_km": 2,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "1,2",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 4,
+      "para": 5,
+      "comprimento_km": 0.8,
+      "falha": {
+        "taxa_por_ano": "0,48",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 3,
+      "para": "externo:1",
+      "comprimento_km": 0.6,
+      "dispositivo": "NA",
+      "fechado": false
+    },
+    {
+      "de": 5,
+      "para": "externo:2",
+      "comprimento_km": 0.7,
+      "dispositivo": "NA",
+      "fechado": false
+    }
+  ],
+  "continuidade": {
+    "ts_h": "0,01",
+    "tt_h": "0,02",
+    "automatico": true,
+    "nota": "Exemplo genérico com dois ramais. Os dados são ilustrativos.",
+    "falha_se": {
+      "taxa_por_ano": "1",
+      "reparo_h": "3"
+    },
+    "nf": [
+      1,
+      2
+    ],
+    "na": [
+      3,
+      "externo:1"
+    ]
+  }
+}

@@ -1,0 +1,111 @@
+{
+  "versao": 1,
+  "nos": [
+    {
+      "id": "SE",
+      "x": 0.11,
+      "y": 0.47
+    },
+    {
+      "id": 1,
+      "x": 0.29,
+      "y": 0.47,
+      "potencia_kva": 500
+    },
+    {
+      "id": 2,
+      "x": 0.5,
+      "y": 0.47,
+      "potencia_kva": 112.5
+    },
+    {
+      "id": 3,
+      "x": 0.64,
+      "y": 0.75,
+      "potencia_kva": 300
+    },
+    {
+      "id": 4,
+      "x": 0.86,
+      "y": 0.75,
+      "potencia_kva": 150
+    },
+    {
+      "id": 5,
+      "x": 0.29,
+      "y": 0.2,
+      "potencia_kva": 225
+    },
+    {
+      "id": 6,
+      "x": 0.82,
+      "y": 0.47,
+      "potencia_kva": 75
+    }
+  ],
+  "trechos": [
+    {
+      "de": "SE",
+      "para": 1,
+      "comprimento_km": 5.0,
+      "falha": {
+        "taxa_por_ano": "3",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 2,
+      "comprimento_km": 0.9,
+      "falha": {
+        "taxa_por_ano": "0,54",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 2,
+      "para": 3,
+      "comprimento_km": 2.0,
+      "falha": {
+        "taxa_por_ano": "1,2",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 3,
+      "para": 4,
+      "comprimento_km": 3.0,
+      "falha": {
+        "taxa_por_ano": "1,8",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 5,
+      "comprimento_km": 2.0,
+      "falha": {
+        "taxa_por_ano": "1,2",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 2,
+      "para": 6,
+      "comprimento_km": 2.5,
+      "falha": {
+        "taxa_por_ano": "1,5",
+        "reparo_h": "2"
+      }
+    }
+  ],
+  "continuidade": {
+    "ts_h": "0,01",
+    "tt_h": "0,02",
+    "automatico": false,
+    "falha_se": {
+      "taxa_por_ano": "2",
+      "reparo_h": "4"
+    }
+  }
+}
