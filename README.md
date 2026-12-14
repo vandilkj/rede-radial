@@ -28,6 +28,8 @@ python -m app_interativo.editor_rede
 
 No editor, **Menu → Templates** abre um exemplo da pasta `templates`, **Importar diagrama** (Ctrl+O) abre um JSON de outra pasta e **Novo diagrama** (Ctrl+N) começa do zero. **Ajuda** (F1) mostra os primeiros passos. A roda do mouse, os botões − e + ou Ctrl + e Ctrl − aproximam e afastam o desenho; arrastar a área vazia (ou usar o botão do meio do mouse) move a vista, e **Ajustar** (Ctrl+0) mostra o diagrama inteiro. A janela **Análise de continuidade** apresenta a MLE, o DIC e o FIC, e a aba **Operação da rede** mostra no desenho a falha selecionada e as manobras realizadas.
 
+**Salvar diagrama** (Ctrl+S) atualiza o arquivo de trabalho; na primeira gravação de um diagrama aberto a partir de um template, o programa pede o nome do arquivo. **Exportar diagrama** grava uma cópia em outro caminho. Ao trocar de diagrama ou fechar a janela com alterações pendentes, o programa pergunta se deseja salvá-las.
+
 ## Cálculos com várias subestações
 
 Cada SE é a raiz de uma rede radial própria. Na configuração normal, todo trafo tem um único trecho de entrada fechado e é alcançado, pela matriz R, por exatamente uma SE. A linha de cada SE em R indica os trafos que ela alimenta, e as matrizes A e R do editor listam primeiro as SEs (SE1, SE2, ...) e depois os trafos.
@@ -80,7 +82,7 @@ HISTORICO.md        histórico de versões
 
 ## Versão
 
-1.2.0. O histórico está em [HISTORICO.md](HISTORICO.md).
+1.2.0. A versão instalada aparece na barra de título e em **Menu → Sobre o Rede Radial**, e o histórico está em [HISTORICO.md](HISTORICO.md).
 
 ## Autor
 
