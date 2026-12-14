@@ -10,3 +10,7 @@ dist/
 # Binários de distribuição (publicados nas Releases do GitHub)
 *.exe
 *.zip
+
+# Figuras geradas pelos scripts
+output_rede/
+output_indices/
