@@ -7,6 +7,7 @@ Desenvolvido como trabalho da disciplina de Smart Grids (tema: Self Healing na D
 ## Funcionalidades
 
 - Editor de diagramas unifilares com subestação, transformadores, pontos externos de transferência, chaves NA/NF e fusíveis.
+- Zoom de 25 % a 400 % e deslocamento da vista, para diagramas maiores que a área de desenho.
 - Matrizes de adjacência, de alcance e MLE geradas a partir do desenho.
 - Cálculo de DIC e FIC por transformador, com comparação entre configurações. Interrupções de até 3 minutos não entram nos indicadores.
 - Simulação de falhas com manobras manuais ou escolha automática do par de chaves para restabelecimento.
@@ -25,7 +26,7 @@ python -m pip install -r requirements.txt
 python -m app_interativo.editor_rede
 ```
 
-No editor, **Menu → Templates** abre um exemplo da pasta `templates`, **Importar diagrama** (Ctrl+O) abre um JSON de outra pasta e **Novo diagrama** (Ctrl+N) começa do zero. **Ajuda** (F1) mostra os primeiros passos. A janela **Análise de continuidade** apresenta a MLE, o DIC e o FIC, e a aba **Operação da rede** mostra no desenho a falha selecionada e as manobras realizadas.
+No editor, **Menu → Templates** abre um exemplo da pasta `templates`, **Importar diagrama** (Ctrl+O) abre um JSON de outra pasta e **Novo diagrama** (Ctrl+N) começa do zero. **Ajuda** (F1) mostra os primeiros passos. A roda do mouse, os botões − e + ou Ctrl + e Ctrl − aproximam e afastam o desenho; arrastar a área vazia (ou usar o botão do meio do mouse) move a vista, e **Ajustar** (Ctrl+0) mostra o diagrama inteiro. A janela **Análise de continuidade** apresenta a MLE, o DIC e o FIC, e a aba **Operação da rede** mostra no desenho a falha selecionada e as manobras realizadas.
 
 ## Scripts do exercício
 
@@ -58,7 +59,7 @@ HISTORICO.md        histórico de versões
 
 ## Versão
 
-1.0.0. O histórico está em [HISTORICO.md](HISTORICO.md).
+1.1.0. O histórico está em [HISTORICO.md](HISTORICO.md).
 
 ## Autor
 

@@ -1,7 +1,7 @@
 """Editor visual para aprender a montar as matrizes A e R."""
 
 # Imports
-from math import hypot
+from math import ceil, hypot
 from pathlib import Path
 import tkinter as tk
 from tkinter import filedialog, font, messagebox, simpledialog, ttk
@@ -27,6 +27,8 @@ from app_interativo.tema import ACENTO, BORDA, FUNDO, PAPEL, SECUNDARIO, TEXTO, 
 
 # Dados e constantes
 RAIO = 20
+ZOOM_MIN, ZOOM_MAX = 0.25, 4.0
+PASSO_ZOOM = 1.2
 TITULO_JANELA = f"{NOME_APP} {__version__}"
 ROTULO_ANALISE = "Análise de continuidade"
 TIPOS_ARQUIVO_DIAGRAMA = (("Diagrama JSON", "*.json"),)
@@ -91,6 +93,10 @@ class EditorRede:
         self.proximo_trafo = 1
         self.proximo_externo = 1
         self.tamanho_area = None
+        self.zoom = 1.0
+        self.deslocamento = (0.0, 0.0)
+        self.panoramica = None
+        self.texto_zoom = tk.StringVar(value="100%")
         self.arquivo_atual = None
         self.template_atual = None
         self.documento_base = documento_diagrama(Diagrama())
@@ -161,7 +167,18 @@ class EditorRede:
         cabecalho_diagrama = ttk.Frame(esquerda, style="Painel.TFrame")
         cabecalho_diagrama.pack(fill="x", padx=14, pady=8)
         ttk.Label(cabecalho_diagrama, text="Diagrama unifilar", style="SecaoPainel.TLabel").pack(side="left")
-        ttk.Label(cabecalho_diagrama, text="Tracejado = chave aberta", style="PainelSub.TLabel").pack(side="right")
+        controles_zoom = ttk.Frame(cabecalho_diagrama, style="Painel.TFrame")
+        controles_zoom.pack(side="right")
+        ttk.Button(controles_zoom, text="−", width=2, style="Zoom.TButton",
+                   command=lambda: self.aplicar_zoom(1 / PASSO_ZOOM)).pack(side="left")
+        ttk.Label(controles_zoom, textvariable=self.texto_zoom, width=5, anchor="center",
+                  style="Painel.TLabel").pack(side="left")
+        ttk.Button(controles_zoom, text="+", width=2, style="Zoom.TButton",
+                   command=lambda: self.aplicar_zoom(PASSO_ZOOM)).pack(side="left")
+        ttk.Button(controles_zoom, text="Ajustar", style="Zoom.TButton",
+                   command=self.ajustar_vista).pack(side="left", padx=(6, 0))
+        ttk.Label(cabecalho_diagrama, text="Tracejado = chave aberta", style="PainelSub.TLabel").pack(
+            side="right", padx=(0, 16))
         ttk.Label(direita, text="Matrizes da rede", style="Secao.TLabel").pack(anchor="w", pady=8)
 
         self.area = tk.Canvas(esquerda, background=PAPEL, highlightthickness=1, highlightbackground=BORDA)
@@ -170,6 +187,12 @@ class EditorRede:
         self.area.bind("<Button-1>", self.clicar_area)
         self.area.bind("<B1-Motion>", self.mover_no)
         self.area.bind("<ButtonRelease-1>", lambda _: self.soltar_no())
+        self.area.bind("<Button-2>", self.iniciar_panoramica)
+        self.area.bind("<B2-Motion>", self.mover_panoramica)
+        self.area.bind("<ButtonRelease-2>", lambda _: self.encerrar_panoramica())
+        self.area.bind("<MouseWheel>", self.girar_roda)
+        self.area.bind("<Button-4>", lambda evento: self.aplicar_zoom(PASSO_ZOOM, evento.x, evento.y))
+        self.area.bind("<Button-5>", lambda evento: self.aplicar_zoom(1 / PASSO_ZOOM, evento.x, evento.y))
 
         abas = ttk.Notebook(direita)
         abas.pack(fill="both", expand=True)
@@ -196,6 +219,11 @@ class EditorRede:
         janela.bind("<Control-o>", lambda _: self.importar_diagrama())
         janela.bind("<Control-s>", lambda _: self.salvar_diagrama())
         janela.bind("<F1>", lambda _: self.mostrar_ajuda())
+        for tecla in ("<Control-plus>", "<Control-equal>", "<Control-KP_Add>"):
+            janela.bind(tecla, lambda _: self.aplicar_zoom(PASSO_ZOOM))
+        for tecla in ("<Control-minus>", "<Control-KP_Subtract>"):
+            janela.bind(tecla, lambda _: self.aplicar_zoom(1 / PASSO_ZOOM))
+        janela.bind("<Control-0>", lambda _: self.ajustar_vista())
         janela.protocol("WM_DELETE_WINDOW", self.sair)
         self.atualizar_matrizes()
 
@@ -280,8 +308,8 @@ class EditorRede:
             return "break"
         return None
 
-    # Recebe o tipo e as coordenadas do nó. Adiciona o elemento ao desenho, atualiza as matrizes e
-    # retorna None.
+    # Recebe o tipo e as coordenadas do nó em pixels da área. Adiciona o elemento ao desenho, atualiza
+    # as matrizes e retorna None.
     def adicionar_no(self, tipo, x, y):
         if tipo == "SE":
             if "SE" in self.nos:
@@ -298,7 +326,7 @@ class EditorRede:
             no = self.proximo_trafo
             self.proximo_trafo += 1
 
-        self.nos[no] = self.limitar_posicao(x, y)
+        self.nos[no] = self.limitar_posicao(*self.para_desenho(x, y))
         self.selecao = ("no", no)
         self.escolher_movimento()
         self.status.set(f"{self.rotulo_no(no)} no desenho. Use Ligar nós para criar um trecho.")
@@ -323,9 +351,9 @@ class EditorRede:
     # Recebe o evento de clique no desenho. Executa a ferramenta ativa ou seleciona o elemento atingido.
     # Retorna None.
     def clicar_area(self, evento):
-        x, y = evento.x, evento.y
+        x, y = self.para_desenho(evento.x, evento.y)
         if self.modo in ("SE", "trafo", "externo"):
-            self.adicionar_no(self.modo, x, y)
+            self.adicionar_no(self.modo, evento.x, evento.y)
             return
 
         no = next((item for item, (nx, ny) in reversed(self.nos.items())
@@ -335,7 +363,7 @@ class EditorRede:
                 self.clicar_ligacao(no)
             return
 
-        selecao_na_linha = self.item_no_trecho(x, y)
+        selecao_na_linha = self.item_no_trecho(evento.x, evento.y)
         if self.modo in DISPOSITIVOS:
             if self.modo == "NA" and no is not None:
                 self.clicar_ligacao(no, "NA")
@@ -358,10 +386,12 @@ class EditorRede:
             else:
                 self.status.set(f"Trecho selecionado: {rotulo}.")
         else:
-            self.status.set("Clique em um nó, na linha ou no símbolo do dispositivo.")
+            self.iniciar_panoramica(evento)
+            self.status.set("Clique em um nó, na linha ou no símbolo do dispositivo. "
+                            "Arraste a área vazia para mover a vista.")
         self.desenhar_rede()
 
-    # Recebe as coordenadas do clique no desenho. Retorna a categoria e o índice do dispositivo ou
+    # Recebe as coordenadas do clique em pixels da área. Retorna a categoria e o índice do dispositivo ou
     # trecho atingido, ou None.
     def item_no_trecho(self, x, y):
         for tipo, margem in (("dispositivo", 1), ("trecho", 4)):
@@ -538,22 +568,107 @@ class EditorRede:
             self.atualizar_matrizes()
             self.status.set(f"Trecho {self.rotulo_trecho(trecho)} adicionado. Escolha outra origem para continuar.")
 
-    # Recebe as coordenadas do centro do nó. Retorna o par ajustado para caber na área de desenho.
+    # Recebe as coordenadas do centro do nó no desenho. Retorna o par ajustado para caber na parte
+    # visível da área.
     def limitar_posicao(self, x, y):
         margem = RAIO + 5
-        return (max(margem, min(x, self.area.winfo_width() - margem)),
-                max(margem, min(y, self.area.winfo_height() - margem - 15)))
+        x0, y0 = self.para_desenho(0, 0)
+        x1, y1 = self.para_desenho(self.area.winfo_width(), self.area.winfo_height())
+        return (max(x0 + margem, min(x, x1 - margem)),
+                max(y0 + margem, min(y, y1 - margem - 15)))
 
-    # Recebe o evento de movimento do mouse. Atualiza as coordenadas do nó arrastado e retorna None.
+    # Recebe o evento de movimento do mouse. Atualiza as coordenadas do nó arrastado ou desloca a vista
+    # e retorna None.
     def mover_no(self, evento):
         if self.arrastando is not None:
             no, dx, dy = self.arrastando
-            self.nos[no] = self.limitar_posicao(evento.x + dx, evento.y + dy)
+            x, y = self.para_desenho(evento.x, evento.y)
+            self.nos[no] = self.limitar_posicao(x + dx, y + dy)
             self.desenhar_rede()
+        else:
+            self.mover_panoramica(evento)
 
-    # Encerra o arraste do nó atual e retorna None.
+    # Encerra o arraste do nó atual ou o deslocamento da vista e retorna None.
     def soltar_no(self):
         self.arrastando = None
+        self.encerrar_panoramica()
+
+    # Vista do diagrama
+
+    # Recebe um ponto do desenho. Retorna sua posição em pixels na área, conforme o zoom e o
+    # deslocamento da vista.
+    def para_tela(self, x, y):
+        dx, dy = self.deslocamento
+        return x * self.zoom + dx, y * self.zoom + dy
+
+    # Recebe uma posição em pixels na área. Retorna o ponto correspondente no desenho.
+    def para_desenho(self, x, y):
+        dx, dy = self.deslocamento
+        return (x - dx) / self.zoom, (y - dy) / self.zoom
+
+    # Recebe o fator de zoom e o ponto da área que deve ficar parado, ou usa o centro. Aplica o zoom
+    # dentro dos limites e redesenha. Retorna None.
+    def aplicar_zoom(self, fator, x=None, y=None):
+        if x is None:
+            x, y = self.area.winfo_width() / 2, self.area.winfo_height() / 2
+        zoom = min(ZOOM_MAX, max(ZOOM_MIN, self.zoom * fator))
+        if zoom == self.zoom:
+            return
+        px, py = self.para_desenho(x, y)
+        self.zoom = zoom
+        self.deslocamento = (x - px * zoom, y - py * zoom)
+        self.atualizar_vista()
+
+    # Recebe o evento da roda do mouse. Aproxima ou afasta em torno do cursor e retorna break.
+    def girar_roda(self, evento):
+        x = evento.x_root - self.area.winfo_rootx()
+        y = evento.y_root - self.area.winfo_rooty()
+        self.aplicar_zoom(PASSO_ZOOM if evento.delta > 0 else 1 / PASSO_ZOOM, x, y)
+        return "break"
+
+    # Usa as posições dos nós. Volta a 100 % quando o diagrama cabe na área ou reduz o zoom até mostrar
+    # todos os nós, centralizados. Retorna None.
+    def ajustar_vista(self):
+        largura, altura = self.area.winfo_width(), self.area.winfo_height()
+        self.zoom, self.deslocamento = 1.0, (0.0, 0.0)
+        if self.nos and largura > 1 and altura > 1:
+            xs = [x for x, _ in self.nos.values()]
+            ys = [y for _, y in self.nos.values()]
+            limite = RAIO + 3  # Mesma margem de limitar_posicao, com folga de arredondamento.
+            if min(xs) < limite or min(ys) < limite or max(xs) > largura - limite or max(ys) > altura - limite - 15:
+                margem = RAIO + 10
+                x0, x1 = min(xs) - margem, max(xs) + margem
+                y0, y1 = min(ys) - margem, max(ys) + margem + 20
+                zoom = max(ZOOM_MIN, min(1.0, largura / (x1 - x0), altura / (y1 - y0)))
+                self.zoom = zoom
+                self.deslocamento = ((largura - (x0 + x1) * zoom) / 2, (altura - (y0 + y1) * zoom) / 2)
+        self.atualizar_vista()
+
+    # Recebe o evento do clique na área vazia ou do botão do meio. Guarda o ponto inicial do
+    # deslocamento da vista e retorna None.
+    def iniciar_panoramica(self, evento):
+        self.panoramica = (evento.x, evento.y, *self.deslocamento)
+        self.area.configure(cursor="fleur")
+
+    # Recebe o evento de movimento do mouse. Desloca a vista junto com o cursor e retorna None.
+    def mover_panoramica(self, evento):
+        if self.panoramica is not None:
+            x, y, dx, dy = self.panoramica
+            self.deslocamento = (dx + evento.x - x, dy + evento.y - y)
+            self.atualizar_vista()
+
+    # Encerra o deslocamento da vista e retorna None.
+    def encerrar_panoramica(self):
+        if self.panoramica is not None:
+            self.panoramica = None
+            self.area.configure(cursor="")
+
+    # Usa o zoom e o deslocamento atuais. Atualiza o indicador de zoom, a grade e o diagrama. Retorna
+    # None.
+    def atualizar_vista(self):
+        self.texto_zoom.set(f"{round(self.zoom * 100)}%")
+        self.desenhar_grade()
+        self.desenhar_rede()
 
     # Usa a seleção atual. Remove o nó, trecho ou dispositivo correspondente, limpa seus dados
     # associados quando necessário e retorna None.
@@ -652,7 +767,11 @@ class EditorRede:
                                  parent=self.janela)
             return
         largura, altura = self.tamanho_area
-        self.nos = {no: self.limitar_posicao(x * largura, y * altura) for no, (x, y) in diagrama.nos.items()}
+        self.zoom, self.deslocamento = 1.0, (0.0, 0.0)
+        self.nos = {no: (x * largura, y * altura) for no, (x, y) in diagrama.nos.items()}
+        if all(0 <= x <= 1 and 0 <= y <= 1 for x, y in diagrama.nos.values()):
+            # Diagrama dentro da vista inicial: mantém os nós afastados das bordas, como na versão 1.0.
+            self.nos = {no: self.limitar_posicao(x, y) for no, (x, y) in self.nos.items()}
         self.nomes = diagrama.nomes
         self.externos = diagrama.externos
         self.trechos = diagrama.trechos
@@ -666,6 +785,7 @@ class EditorRede:
         self.template_atual = caminho if como_template else None
         self.documento_base = documento_diagrama(self.diagrama_atual())
         self.selecao = None
+        self.ajustar_vista()
         self.escolher_movimento()
         self.atualizar_matrizes()
         self.janela.title(f"{TITULO_JANELA} – {caminho.stem}")
@@ -755,6 +875,8 @@ class EditorRede:
             "Use Menu → Templates para começar por um exemplo ou Novo diagrama para desenhar uma rede.\n\n"
             "Adicione os nós, use Ligar nós para conectá-los e selecione Dados do elemento para editar "
             "a potência ou o comprimento.\n\n"
+            "Use a roda do mouse, os botões − e + ou Ctrl + e Ctrl − para aproximar ou afastar. Arraste "
+            "a área vazia para mover a vista e use Ajustar (Ctrl+0) para ver o diagrama inteiro.\n\n"
             f"Abra {ROTULO_ANALISE} para calcular a MLE, o DIC e o FIC e visualizar as manobras.\n\n"
             "Salvar atualiza o arquivo de trabalho. Exportar grava uma cópia em outro local.",
             parent=self.janela,
@@ -787,6 +909,7 @@ class EditorRede:
         self.template_atual = None
         self.documento_base = documento_diagrama(Diagrama())
         self.janela.title(TITULO_JANELA)
+        self.ajustar_vista()
         self.escolher_movimento()
         self.status.set("Adicione uma subestação ou escolha um exemplo em Menu → Templates.")
         self.atualizar_matrizes()
@@ -840,82 +963,112 @@ class EditorRede:
         if self.tamanho_area is not None:
             largura, altura = self.tamanho_area
             for no, (x, y) in self.nos.items():
-                self.nos[no] = self.limitar_posicao(x * evento.width / largura, y * evento.height / altura)
+                self.nos[no] = (x * evento.width / largura, y * evento.height / altura)
         self.tamanho_area = (evento.width, evento.height)
-        self.area.delete("grade")
-        for x in range(16, evento.width, 24):
-            for y in range(16, evento.height, 24):
-                self.area.create_oval(x, y, x + 1, y + 1, fill="#dce6ef", outline="", tags=("grade",))
-        self.area.tag_lower("grade")
+        self.desenhar_grade()
         self.desenhar_rede()
 
-    # Usa as posições, os trechos, os dispositivos e a seleção atual. Redesenha o diagrama e retorna
-    # None.
+    # Usa o tamanho da área, o zoom e o deslocamento. Redesenha os pontos da grade alinhados ao desenho
+    # e retorna None.
+    def desenhar_grade(self):
+        area = self.area
+        area.delete("grade")
+        passo = 24
+        while passo * self.zoom < 14:
+            passo *= 2
+        while passo * self.zoom > 48 and passo > 6:
+            passo /= 2
+        x0, y0 = self.para_desenho(0, 0)
+        x1, y1 = self.para_desenho(area.winfo_width(), area.winfo_height())
+        inicio_x = 16 + passo * ceil((x0 - 16) / passo)
+        inicio_y = 16 + passo * ceil((y0 - 16) / passo)
+        x = inicio_x
+        while x < x1:
+            y = inicio_y
+            while y < y1:
+                tx, ty = self.para_tela(x, y)
+                area.create_oval(tx, ty, tx + 1, ty + 1, fill="#dce6ef", outline="", tags=("grade",))
+                y += passo
+            x += passo
+        area.tag_lower("grade")
+
+    # Usa as posições, os trechos, os dispositivos, a seleção e a vista atuais. Redesenha o diagrama na
+    # escala do zoom e retorna None.
     def desenhar_rede(self):
         area = self.area
         area.delete("rede")
         largura, altura = area.winfo_width(), area.winfo_height()
+        zoom = self.zoom
+        raio = RAIO * zoom
+        posicoes = {no: self.para_tela(x, y) for no, (x, y) in self.nos.items()}
+
+        # Recebe o tamanho em pontos e o peso opcional. Retorna a fonte na escala do zoom.
+        def fonte(tamanho, peso="normal"):
+            return ("Segoe UI", max(1, round(tamanho * zoom)), peso)
 
         if not self.nos:
             area.create_text(largura / 2, altura / 2, text="Arraste um elemento para cá",
                              fill=SECUNDARIO, font=("Segoe UI", 11), tags=("rede",))
 
         for i, (origem, destino) in enumerate(self.trechos):
-            x1, y1 = self.nos[origem]
-            x2, y2 = self.nos[destino]
+            x1, y1 = posicoes[origem]
+            x2, y2 = posicoes[destino]
             distancia = hypot(x2 - x1, y2 - y1)
-            if distancia > 2 * RAIO:
+            if distancia > 2 * raio:
                 dx, dy = (x2 - x1) / distancia, (y2 - y1) / distancia
                 tipo, fechado = self.dispositivos.get((origem, destino), (None, True))
                 trecho_ativo = self.selecao == ("trecho", i)
                 cor = ACENTO if trecho_ativo else SECUNDARIO
                 tags = ("rede", f"trecho:{i}")
-                raio_destino = 6 if destino in self.externos else RAIO
-                area.create_line(x1 + RAIO * dx, y1 + RAIO * dy,
+                raio_destino = (6 if destino in self.externos else RAIO) * zoom
+                tracejado = () if fechado else (max(2, round(5 * zoom)), max(2, round(4 * zoom)))
+                area.create_line(x1 + raio * dx, y1 + raio * dy,
                                  x2 - raio_destino * dx, y2 - raio_destino * dy,
-                                 fill=cor, width=4 if trecho_ativo else 3, arrow="last" if fechado else "none",
-                                 arrowshape=(12, 13, 5), dash=() if fechado else (5, 4),
+                                 fill=cor, width=max(1, (4 if trecho_ativo else 3) * zoom),
+                                 arrow="last" if fechado else "none",
+                                 arrowshape=(12 * zoom, 13 * zoom, 5 * zoom), dash=tracejado,
                                  tags=tags)
                 x, y = (x1 + x2) / 2, (y1 + y2) / 2
                 km = self.comprimentos.get((origem, destino))
-                if km is not None and distancia > 58:
+                if km is not None and distancia > 58 * zoom:
                     offset_x, offset_y = (27, 0) if abs(dy) > 0.75 else (0, -15)
-                    area.create_text(x + offset_x, y + offset_y, text=f"{decimal(km)} km",
-                                     fill=SECUNDARIO, font=("Segoe UI", 8), tags=tags)
+                    area.create_text(x + offset_x * zoom, y + offset_y * zoom, text=f"{decimal(km)} km",
+                                     fill=SECUNDARIO, font=fonte(8), tags=tags)
                 if tipo is not None:
                     tags_dispositivo = ("rede", f"dispositivo:{i}")
                     dispositivo_ativo = self.selecao == ("dispositivo", i)
                     contorno = ACENTO if dispositivo_ativo else SECUNDARIO
-                    area.create_rectangle(x - 13, y - 10, x + 13, y + 10,
+                    area.create_rectangle(x - 13 * zoom, y - 10 * zoom, x + 13 * zoom, y + 10 * zoom,
                                           fill=ACENTO if dispositivo_ativo else PAPEL, outline=contorno,
                                           width=2 if dispositivo_ativo else 1, tags=tags_dispositivo)
                     area.create_text(x, y, text=tipo, fill=PAPEL if dispositivo_ativo else contorno,
-                                     font=("Segoe UI", 9, "bold"), tags=tags_dispositivo)
+                                     font=fonte(9, "bold"), tags=tags_dispositivo)
 
-        for no, (x, y) in self.nos.items():
+        for no, (x, y) in posicoes.items():
             ativo = self.selecao == ("no", no) or self.origem == no
             contorno = ACENTO if ativo else "#307384"
             if no in self.externos:
-                area.create_oval(x - 5, y - 5, x + 5, y + 5, fill=ACENTO if ativo else PAPEL,
+                r = 5 * zoom
+                area.create_oval(x - r, y - r, x + r, y + r, fill=ACENTO if ativo else PAPEL,
                                  outline=contorno, width=2, tags=("rede",))
-                area.create_text(x, y + 17, text=self.rotulo_no(no), fill=TEXTO,
-                                 font=("Segoe UI", 9), tags=("rede",))
+                area.create_text(x, y + 17 * zoom, text=self.rotulo_no(no), fill=TEXTO,
+                                 font=fonte(9), tags=("rede",))
                 continue
 
             fill = TEXTO if no == "SE" else "#e1f3ef"
-            area.create_oval(x - RAIO, y - RAIO, x + RAIO, y + RAIO,
+            area.create_oval(x - raio, y - raio, x + raio, y + raio,
                              fill=fill, outline=contorno, width=3 if ativo else 1, tags=("rede",))
             rotulo = self.rotulo_no(no)
             texto_central = rotulo if len(rotulo) <= 3 else str(no)
             area.create_text(x, y, text=texto_central, fill=PAPEL if no == "SE" else ACENTO,
-                             font=("Segoe UI", 11, "bold"), tags=("rede",))
+                             font=fonte(11, "bold"), tags=("rede",))
             detalhe = rotulo if texto_central != rotulo else ""
             potencia = self.potencias.get(no)
             if potencia is not None:
                 detalhe = f"{detalhe}  {decimal(potencia)} kVA".strip()
             if detalhe:
-                legenda = area.create_text(x, y + RAIO + 3, text=detalhe, anchor="n", fill=TEXTO,
-                                           font=("Segoe UI", 9), tags=("rede",))
+                legenda = area.create_text(x, y + raio + 3 * zoom, text=detalhe, anchor="n", fill=TEXTO,
+                                           font=fonte(9), tags=("rede",))
                 fundo_legenda = area.create_rectangle(*area.bbox(legenda), fill=PAPEL, outline="",
                                                      tags=("rede",))
                 area.tag_lower(fundo_legenda, legenda)

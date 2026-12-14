@@ -20,6 +20,7 @@ PASTA_TEMPLATES = (
 )
 VERSAO = 1
 DISPOSITIVOS = ("FU", "NF", "NA")
+LIMITE_POSICAO = 100  # Posições relativas à área; valores fora de 0 a 1 ficam além da vista inicial.
 
 
 # Definições
@@ -57,10 +58,10 @@ def ler_no(codigo):
     raise ValueError("Há um identificador de nó inválido.")
 
 
-# Recebe um valor JSON, o nome do campo e um limite superior opcional. Retorna o número validado ou
-# lança ValueError.
-def ler_numero_json(valor, campo, maximo=None):
-    if (type(valor) not in (float, int) or not isfinite(valor) or valor < 0
+# Recebe um valor JSON, o nome do campo e os limites inferior e superior opcionais. Retorna o número
+# validado ou lança ValueError.
+def ler_numero_json(valor, campo, minimo=0, maximo=None):
+    if (type(valor) not in (float, int) or not isfinite(valor) or valor < minimo
             or (maximo is not None and valor > maximo)):
         raise ValueError(f"Valor inválido em {campo}.")
     return valor
@@ -108,8 +109,8 @@ def ler_diagrama(caminho):
         no = ler_no(item.get("id"))
         if no in diagrama.nos:
             raise ValueError(f"O nó {codigo_no(no)} está repetido.")
-        x = ler_numero_json(item.get("x"), "posição horizontal do nó", maximo=1)
-        y = ler_numero_json(item.get("y"), "posição vertical do nó", maximo=1)
+        x = ler_numero_json(item.get("x"), "posição horizontal do nó", -LIMITE_POSICAO, LIMITE_POSICAO)
+        y = ler_numero_json(item.get("y"), "posição vertical do nó", -LIMITE_POSICAO, LIMITE_POSICAO)
         diagrama.nos[no] = (x, y)
         if isinstance(no, tuple):
             diagrama.externos.add(no)

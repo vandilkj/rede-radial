@@ -1,5 +1,12 @@
 # Histórico do Rede Radial
 
+## 1.1.0
+
+- Zoom na área do diagrama unifilar, de 25 % a 400 %, pela roda do mouse, pelos botões − e + ou por Ctrl + e Ctrl −.
+- Deslocamento da vista arrastando a área vazia ou com o botão do meio do mouse.
+- Botão Ajustar (Ctrl+0), que mostra o diagrama inteiro. Diagramas maiores que a área abrem já ajustados.
+- Os diagramas podem ocupar espaço além da área visível, e o JSON aceita essas posições.
+
 ## 1.0.0
 
 - Editor de diagramas unifilares com subestação, transformadores, pontos externos, chaves e fusíveis.

@@ -37,6 +37,7 @@ def aplicar_tema(janela):
     estilo.map("TButton", background=[("pressed", "#deebe8"), ("active", REALCE)],
                bordercolor=[("focus", ACENTO), ("active", "#a9cbbb")])
     estilo.configure("Barra.TButton", padding=(8, 7))
+    estilo.configure("Zoom.TButton", padding=(7, 1))
     estilo.configure("Acao.TButton", background=ACENTO, foreground=PAPEL,
                      bordercolor=ACENTO, lightcolor=ACENTO, darkcolor=ACENTO)
     estilo.map("Acao.TButton", background=[("pressed", "#04574d"), ("active", "#096358")],
