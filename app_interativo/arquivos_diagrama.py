@@ -10,6 +10,7 @@ from tempfile import NamedTemporaryFile
 
 # Imports internos
 from app_interativo.continuidade import ParametrosContinuidade
+from app_interativo.subestacoes import eh_subestacao
 
 
 # Dados e constantes
@@ -49,7 +50,7 @@ def codigo_no(no):
 # Recebe o código JSON de um nó. Retorna seu identificador interno ou lança ValueError para um código
 # inválido.
 def ler_no(codigo):
-    if codigo == "SE" or (type(codigo) is int and codigo > 0):
+    if eh_subestacao(codigo) or (type(codigo) is int and codigo > 0):
         return codigo
     if isinstance(codigo, str) and codigo.startswith("externo:"):
         numero = codigo.removeprefix("externo:")
@@ -124,9 +125,17 @@ def ler_diagrama(caminho):
                 raise ValueError("A potência deve estar associada a um trafo.")
             diagrama.potencias[no] = ler_numero_json(item["potencia_kva"], "potência do trafo")
 
+    eventos = {}
+    for item in nos:
+        # A falha da primeira SE fica em continuidade.falha_se. As demais SEs guardam a sua no nó.
+        if "falha" in item:
+            no = ler_no(item["id"])
+            if not eh_subestacao(no):
+                raise ValueError("Só as subestações guardam dados de falha no próprio nó.")
+            eventos[no] = ler_falha(item["falha"])
+
     ligacoes = set()
     destinos_externos = set()
-    eventos = {}
     for item in trechos:
         if not isinstance(item, dict):
             raise ValueError("Cada trecho deve estar em um objeto JSON.")
@@ -187,6 +196,8 @@ def documento_diagrama(diagrama):
             item["nome"] = diagrama.nomes[no]
         if no in diagrama.potencias:
             item["potencia_kva"] = diagrama.potencias[no]
+        if eh_subestacao(no) and no != "SE" and no in diagrama.parametros.eventos:
+            item["falha"] = dados_falha(diagrama.parametros.eventos[no])
         nos.append(item)
 
     parametros = diagrama.parametros

@@ -6,7 +6,7 @@ Desenvolvido como trabalho da disciplina de Smart Grids (tema: Self Healing na D
 
 ## Funcionalidades
 
-- Editor de diagramas unifilares com subestação, transformadores, pontos externos de transferência, chaves NA/NF e fusíveis.
+- Editor de diagramas unifilares com uma ou mais subestações, transformadores, pontos externos de transferência, chaves NA/NF e fusíveis.
 - Zoom de 25 % a 400 % e deslocamento da vista, para diagramas maiores que a área de desenho.
 - Matrizes de adjacência, de alcance e MLE geradas a partir do desenho.
 - Cálculo de DIC e FIC por transformador, com comparação entre configurações. Interrupções de até 3 minutos não entram nos indicadores.
@@ -15,7 +15,7 @@ Desenvolvido como trabalho da disciplina de Smart Grids (tema: Self Healing na D
 
 ## Download
 
-O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.1.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os quatro exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
+O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.2.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os cinco exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
 
 ## Execução a partir do código
 
@@ -27,6 +27,18 @@ python -m app_interativo.editor_rede
 ```
 
 No editor, **Menu → Templates** abre um exemplo da pasta `templates`, **Importar diagrama** (Ctrl+O) abre um JSON de outra pasta e **Novo diagrama** (Ctrl+N) começa do zero. **Ajuda** (F1) mostra os primeiros passos. A roda do mouse, os botões − e + ou Ctrl + e Ctrl − aproximam e afastam o desenho; arrastar a área vazia (ou usar o botão do meio do mouse) move a vista, e **Ajustar** (Ctrl+0) mostra o diagrama inteiro. A janela **Análise de continuidade** apresenta a MLE, o DIC e o FIC, e a aba **Operação da rede** mostra no desenho a falha selecionada e as manobras realizadas.
+
+## Cálculos com várias subestações
+
+Cada SE é a raiz de uma rede radial própria. Na configuração normal, todo trafo tem um único trecho de entrada fechado e é alcançado, pela matriz R, por exatamente uma SE. A linha de cada SE em R indica os trafos que ela alimenta, e as matrizes A e R do editor listam primeiro as SEs (SE1, SE2, ...) e depois os trafos.
+
+Os eventos de falha são cada SE e cada trecho fechado, e a MLE tem uma coluna por evento:
+
+- **Rede base (A):** cada SE tem o próprio disjuntor. Uma falha na SE *k* ou num trecho alimentado por ela interrompe, até o reparo, os trafos da linha de *k* em R. Os trafos das outras SEs ficam com 0 nessa coluna.
+- **Proteção com fusíveis (B):** igual à anterior, mas o fusível mais próximo a montante da falha deixa fora só os trafos a jusante dele. Como o fusível está no alimentador da própria SE, as demais SEs não são afetadas.
+- **Restabelecimento automático (C):** para um par NF e NA, a NF pertence ao alimentador de uma SE *k* e só manobra falhas dessa SE. Com a NF aberta, o lado ligado a *k* volta em TS quando a falha está no setor isolado. Quando a falha está do lado de *k*, o setor isolado é transferido em TT pela NA, que pode levar a um ponto externo, a um trafo de outro alimentador ou diretamente à barra de outra SE. Ao fechar a NA, ficam ativas só as outras SEs e os pontos externos. O par só vale se o setor isolado inteiro passar a ser atendido sem fechar ciclo nem colocar fontes em paralelo, e sem energizar o lado com falha. No modo automático, cada falha usa o par que restabelece mais trafos e, no empate, a menor soma de tempos.
+
+DIC e FIC são as somas das linhas da MLE ponderada pelas taxas, contando só interrupções acima de 3 minutos, como no caso de uma SE. Com uma única SE, os resultados são os mesmos da versão 1.1.0.
 
 ## Scripts do exercício
 
@@ -59,7 +71,7 @@ HISTORICO.md        histórico de versões
 
 ## Versão
 
-1.1.0. O histórico está em [HISTORICO.md](HISTORICO.md).
+1.2.0. O histórico está em [HISTORICO.md](HISTORICO.md).
 
 ## Autor
 

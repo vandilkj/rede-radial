@@ -3,12 +3,15 @@
 # Imports
 from dataclasses import dataclass
 
-import numpy as np
-
 # Imports internos
 from grafico_rede import calcular_fluxos
-from mle_caso_a import calcular_alcance, montar_adjacencia
-from mle_caso_c import FONTE_ORIGINAL
+from app_interativo.subestacoes import eh_subestacao, numero_subestacao
+
+
+# Dados e constantes
+CORES_SUBESTACOES = (("#256384", "Azul"), ("#6d4c9f", "Roxo"), ("#a65f1c", "Laranja"), ("#a23b72", "Vinho"))
+COR_ALTERNATIVA = "#147868"
+COR_SEM_ATENDIMENTO = "#788693"
 
 
 # Definições
@@ -19,6 +22,27 @@ class EstadoRede:
     titulo: str
 
 
+# Recebe a fonte que alimenta um nó, ou None. Retorna a cor da SE, a cor do ponto externo ou o cinza
+# sem atendimento.
+def cor_fonte(fonte):
+    if fonte is None:
+        return COR_SEM_ATENDIMENTO
+    if eh_subestacao(fonte):
+        return CORES_SUBESTACOES[(numero_subestacao(fonte) - 1) % len(CORES_SUBESTACOES)][0]
+    return COR_ALTERNATIVA
+
+
+# Recebe a rede. Retorna a legenda das cores das fontes para a aba de operação.
+def legenda_fontes(rede):
+    if len(rede.subestacoes) <= 1:
+        partes = ["Azul  SE", "Verde  Fonte alternativa"]
+    else:
+        partes = [f"{CORES_SUBESTACOES[(numero_subestacao(se) - 1) % len(CORES_SUBESTACOES)][1]}  "
+                  f"{rede.rotulo(se)}" for se in rede.subestacoes]
+        partes.append("Verde  Ponto externo")
+    return "     ".join((*partes, "Cinza  Sem atendimento"))
+
+
 # Recebe a rede, os resultados de continuidade e o evento de falha. Retorna os estados normal e após a
 # falha, com as ligações fechadas e fontes ativas.
 def estados_da_falta(rede, resultados, falha):
@@ -26,20 +50,16 @@ def estados_da_falta(rede, resultados, falha):
                    if trecho in rede.ligacoes or (
                        trecho[1] in rede.externos and rede.tipos.get(trecho) != "NA"
                    ))
-    fonte_se = (FONTE_ORIGINAL,)
-    estado_normal = EstadoRede(normal, fonte_se, "Operação normal")
+    todas = rede.subestacoes
+    estado_normal = EstadoRede(normal, todas, "Operação normal")
 
-    coluna = rede.eventos.index(falha)
+    subestacao = rede.subestacao_do_evento(falha)
+    sem_subestacao = tuple(se for se in todas if se != subestacao)
     disponiveis = tuple(trecho for trecho in normal if trecho != falha)
-    tempos_b = resultados["B"].mle[:, coluna]
-    if np.any(tempos_b == 0):
-        adjacencia = montar_adjacencia(rede.nos, [(a, b, None, None) for a, b in rede.ligacoes])
-        alcance = calcular_alcance(adjacencia)
-        indice = {no: i for i, no in enumerate(rede.nos)}
-        candidatos = [trecho for trecho in rede.fusiveis if alcance[indice[trecho[1]], indice[falha[1]]]]
-        fusivel = max(candidatos, key=lambda trecho: int(alcance[:, indice[trecho[1]]].sum()))
+    fusivel = rede.fusiveis_isolantes.get(falha)
+    if fusivel is not None:
         fechadas = tuple(trecho for trecho in disponiveis if trecho != fusivel)
-        return estado_normal, EstadoRede(fechadas, fonte_se, f"FU atuou em {rede.rotulo(fusivel)}")
+        return estado_normal, EstadoRede(fechadas, todas, f"FU atuou em {rede.rotulo(fusivel)}")
 
     resultado = resultados.get("C")
     manobra = resultado.manobras.get(falha) if resultado else None
@@ -47,15 +67,20 @@ def estados_da_falta(rede, resultados, falha):
         nf, na = manobra.nf, manobra.na
         fechadas = tuple(trecho for trecho in disponiveis if trecho != nf)
         if manobra.fechar_na:
-            return estado_normal, EstadoRede(
-                (*fechadas, na), (na[1],),
-                f"NF aberta em {rede.rotulo(nf)} e transferência pelo nó {rede.nomes[na[0]]}"
-            )
+            externo = tuple(no for no in na if no in rede.externos)
+            if externo:
+                titulo = f"NF aberta em {rede.rotulo(nf)} e transferência pelo nó {rede.nomes[na[0]]}"
+            else:
+                titulo = f"NF aberta em {rede.rotulo(nf)} e transferência pela NA {rede.rotulo(na)}"
+            return estado_normal, EstadoRede((*fechadas, na), (*sem_subestacao, *externo), titulo)
         return estado_normal, EstadoRede(
-            fechadas, fonte_se, f"NF aberta em {rede.rotulo(nf)} e retorno do setor da SE"
+            fechadas, todas,
+            f"NF aberta em {rede.rotulo(nf)} e retorno do setor da {rede.rotulo(subestacao)}"
         )
 
-    return estado_normal, EstadoRede(disponiveis, (), "Saída da SE aberta durante o reparo")
+    return estado_normal, EstadoRede(
+        disponiveis, sem_subestacao, f"Saída da {rede.rotulo(subestacao)} aberta durante o reparo"
+    )
 
 
 # Saídas
@@ -66,8 +91,6 @@ def desenhar_estado(ax, rede, estado, falha=None):
     alimentacao, fluxos = calcular_fluxos(
         tuple(rede.nomes), estado.ligacoes_fechadas, estado.fontes_ativas
     )
-    cores = {FONTE_ORIGINAL: "#256384", None: "#788693"}
-
     for trecho in rede.trechos:
         origem, destino = trecho
         inicio, fim = rede.posicoes[origem], rede.posicoes[destino]
@@ -75,7 +98,7 @@ def desenhar_estado(ax, rede, estado, falha=None):
             continue
         inverso = (destino, origem) in fluxos
         energizado = inverso or trecho in fluxos
-        cor = cores.get(alimentacao[origem], "#147868") if energizado else cores[None]
+        cor = cor_fonte(alimentacao[origem]) if energizado else COR_SEM_ATENDIMENTO
         ax.annotate("", xy=inicio if inverso else fim, xytext=fim if inverso else inicio,
                     arrowprops=dict(arrowstyle="-|>" if energizado else "-", color=cor,
                                     linestyle="-" if energizado else "--", linewidth=1.4,
@@ -104,15 +127,16 @@ def desenhar_estado(ax, rede, estado, falha=None):
             ax.scatter(x, y, marker="X", s=56, color="#bb2934", edgecolors="white", zorder=6)
 
     for no, (x, y) in rede.posicoes.items():
-        cor = cores.get(alimentacao[no], "#147868")
         externo = no in rede.externos
+        subestacao = eh_subestacao(no)
+        cor = cor_fonte(alimentacao[no])
         ax.scatter(x, y, s=160 if externo else 320, marker="D" if externo else "o",
-                   edgecolors=cor, color=cor if no == FONTE_ORIGINAL or externo else "white", zorder=5)
+                   edgecolors=cor, color=cor if subestacao or externo else "white", zorder=5)
         nome = rede.nomes[no]
-        central = str(no)
+        central = nome if subestacao else str(no)
         if not externo:
             ax.text(x, y, central, ha="center", va="center", fontsize=8, weight="bold",
-                    color="white" if no == FONTE_ORIGINAL else cor, zorder=6)
+                    color="white" if subestacao else cor, zorder=6)
         potencia = rede.potencias.get(no)
         detalhe = nome if externo or central != nome else ""
         if potencia is not None:

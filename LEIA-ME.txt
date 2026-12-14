@@ -4,7 +4,7 @@ Vanderson Xavier
 A versão aparece na barra de título e em Menu → Sobre o Rede Radial.
 O histórico de versões está em HISTORICO.md.
 
-No Windows, abra Rede_Radial_v1.1.0.exe com dois cliques. Os quatro
+No Windows, abra Rede_Radial_v1.2.0.exe com dois cliques. Os cinco
 exemplos já vêm no executável. Os diagramas que você salvar na pasta
 templates ao lado do executável também aparecem no menu.
 

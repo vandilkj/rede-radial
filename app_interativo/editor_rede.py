@@ -22,6 +22,7 @@ from app_interativo.continuidade import (
     ler_numero,
 )
 from app_interativo.icones import aplicar_icone_aplicativo, montar_icones
+from app_interativo.subestacoes import eh_subestacao, ordem_no, proxima_subestacao, rotulo_subestacao
 from app_interativo.tema import ACENTO, BORDA, FUNDO, PAPEL, SECUNDARIO, TEXTO, aplicar_tema
 
 
@@ -312,10 +313,7 @@ class EditorRede:
     # as matrizes e retorna None.
     def adicionar_no(self, tipo, x, y):
         if tipo == "SE":
-            if "SE" in self.nos:
-                self.status.set("Já existe uma subestação. Para reposicioná-la, arraste o nó SE.")
-                return
-            no = "SE"
+            no = proxima_subestacao(self.nos)
         elif tipo == "externo":
             no = ("externo", self.proximo_externo)
             self.proximo_externo += 1
@@ -420,6 +418,8 @@ class EditorRede:
     # Recebe o identificador de um nó. Retorna seu nome exibido, usando a numeração do ponto externo
     # quando for o caso.
     def rotulo_no(self, no):
+        if eh_subestacao(no):
+            return rotulo_subestacao(no, sum(map(eh_subestacao, self.nos)))
         return f"Externo {no[1]}" if no in self.externos else self.nomes.get(no, str(no))
 
     # Recebe o par orientado de nós. Retorna o rótulo que liga os nomes de origem e destino.
@@ -446,8 +446,9 @@ class EditorRede:
             self.status.set("Informe um nome de 1 a 24 caracteres.")
             return
         usados = {self.rotulo_no(outro).casefold() for outro in self.nos if outro != no}
-        if nome.casefold() == "se" or nome.casefold() in usados:
-            self.status.set("Escolha um nome diferente dos já usados e da sigla SE.")
+        sigla = nome.casefold()
+        if (sigla.startswith("se") and (sigla[2:] == "" or sigla[2:].isdecimal())) or sigla in usados:
+            self.status.set("Escolha um nome diferente dos já usados e das siglas SE, SE1, SE2…")
             return
         self.nomes[no] = nome
         self.atualizar_matrizes()
@@ -530,8 +531,8 @@ class EditorRede:
     def validar_fechamento(self, origem, destino):
         if destino in self.externos:
             return True
-        if destino == "SE":
-            self.status.set("A subestação é o ponto de partida da rede.")
+        if eh_subestacao(destino):
+            self.status.set("A subestação é o ponto de partida da rede. Para interligar SEs, use uma NA.")
             return False
         if any(alvo == destino for _, alvo in self.trechos_fechados()):
             self.status.set(f"O nó {self.rotulo_no(destino)} já tem um trecho de entrada fechado.")
@@ -692,6 +693,7 @@ class EditorRede:
             self.dispositivos = {trecho: dados for trecho, dados in self.dispositivos.items()
                                  if item not in trecho}
             eventos = self.parametros_continuidade.eventos
+            eventos.pop(item, None)
             for evento in tuple(eventos):
                 if isinstance(evento, tuple) and item in evento:
                     del eventos[evento]
@@ -877,6 +879,8 @@ class EditorRede:
             "a potência ou o comprimento.\n\n"
             "Use a roda do mouse, os botões − e + ou Ctrl + e Ctrl − para aproximar ou afastar. Arraste "
             "a área vazia para mover a vista e use Ajustar (Ctrl+0) para ver o diagrama inteiro.\n\n"
+            "A rede pode ter várias subestações. Cada SE alimenta os próprios trafos, e uma NA pode "
+            "interligar alimentadores de SEs diferentes para o restabelecimento.\n\n"
             f"Abra {ROTULO_ANALISE} para calcular a MLE, o DIC e o FIC e visualizar as manobras.\n\n"
             "Salvar atualiza o arquivo de trabalho. Exportar grava uma cópia em outro local.",
             parent=self.janela,
@@ -919,7 +923,7 @@ class EditorRede:
     # Usa os nós internos e seus trechos fechados. Retorna a ordem dos nós e a matriz de adjacência A.
     def matriz_atual(self):
         internos = (no for no in self.nos if no not in self.externos)
-        nos = tuple(sorted(internos, key=lambda no: 0 if no == "SE" else no))
+        nos = tuple(sorted(internos, key=ordem_no))
         trechos = [(origem, destino, None, None) for origem, destino in self.trechos_fechados()
                    if origem not in self.externos and destino not in self.externos]
         return nos, montar_adjacencia(nos, trechos)
@@ -1055,12 +1059,13 @@ class EditorRede:
                                  font=fonte(9), tags=("rede",))
                 continue
 
-            fill = TEXTO if no == "SE" else "#e1f3ef"
+            subestacao = eh_subestacao(no)
+            fill = TEXTO if subestacao else "#e1f3ef"
             area.create_oval(x - raio, y - raio, x + raio, y + raio,
                              fill=fill, outline=contorno, width=3 if ativo else 1, tags=("rede",))
             rotulo = self.rotulo_no(no)
             texto_central = rotulo if len(rotulo) <= 3 else str(no)
-            area.create_text(x, y, text=texto_central, fill=PAPEL if no == "SE" else ACENTO,
+            area.create_text(x, y, text=texto_central, fill=PAPEL if subestacao else ACENTO,
                              font=fonte(11, "bold"), tags=("rede",))
             detalhe = rotulo if texto_central != rotulo else ""
             potencia = self.potencias.get(no)

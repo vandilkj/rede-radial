@@ -1,5 +1,13 @@
 # Histórico do Rede Radial
 
+## 1.2.0
+
+- Redes com mais de uma subestação (SE1, SE2, ...). Cada SE alimenta os próprios trafos e tem taxa de falha e tempo de reparo próprios.
+- Rede base e proteção com fusíveis: a falha numa SE ou num trecho só interrompe os trafos dessa SE.
+- Restabelecimento automático: a NA pode ligar o setor isolado a um ponto externo, a outro alimentador ou diretamente a outra SE.
+- Na aba Operação da rede, cada SE tem uma cor e a transferência mostra qual fonte assumiu cada setor.
+- Novo template Duas subestações interligadas. Diagramas com uma SE dão os mesmos resultados da versão 1.1.0.
+
 ## 1.1.0
 
 - Zoom na área do diagrama unifilar, de 25 % a 400 %, pela roda do mouse, pelos botões − e + ou por Ctrl + e Ctrl −.

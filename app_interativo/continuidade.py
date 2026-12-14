@@ -13,12 +13,12 @@ from matplotlib.figure import Figure
 
 # Imports internos
 from grafico_indices import desenhar_grafico_indices
-from app_interativo.operacao import desenhar_estado, estados_da_falta
+from app_interativo.operacao import desenhar_estado, estados_da_falta, legenda_fontes
+from app_interativo.subestacoes import eh_subestacao
 from app_interativo.tema import FUNDO, PAPEL
 
-from mle_caso_a import calcular_alcance, montar_adjacencia, montar_mle_caso_a, ponderar_mle
-from mle_caso_b import montar_mle_caso_b
-from mle_caso_c import FONTE_ORIGINAL, montar_mle_caso_c, verificar_transferencia
+from mle_caso_a import calcular_alcance, montar_adjacencia, ponderar_mle
+from mle_caso_c import verificar_radialidade
 
 
 # Dados e constantes
@@ -81,7 +81,12 @@ def ler_numero(texto, rotulo, positivo=False):
 
 
 class RedeContinuidade:
-    """Usa a configuração normal do editor para montar as MLEs dos três casos."""
+    """Usa a configuração normal do editor para montar as MLEs dos três casos.
+
+    Cada SE alimenta o próprio conjunto de trafos e tem o próprio disjuntor. Uma falha numa SE ou num
+    trecho só interrompe os trafos dessa SE. A NA de restabelecimento pode ligar o setor isolado a um
+    ponto externo, a um trafo de outro alimentador ou diretamente a outra SE.
+    """
 
     # Recebe a topologia e, opcionalmente, as posições, comprimentos e potências. Prepara os eventos e
     # as opções de proteção e manobra da rede.
@@ -94,19 +99,21 @@ class RedeContinuidade:
         self.comprimentos = comprimentos or {}
         self.potencias = potencias or {}
         self.nos = tuple(no for no in nomes if no not in externos)
-        self.trafos = tuple(no for no in self.nos if no != FONTE_ORIGINAL)
+        self.subestacoes = tuple(no for no in self.nos if eh_subestacao(no))
+        self.trafos = tuple(no for no in self.nos if not eh_subestacao(no))
         tipos = {trecho: dados[0] for trecho, dados in dispositivos.items()}
         self.tipos = tipos
         self.ligacoes = tuple(
             trecho for trecho in trechos
             if trecho[0] not in externos and trecho[1] not in externos and tipos.get(trecho) != "NA"
         )
-        self.eventos = (FONTE_ORIGINAL, *self.ligacoes)
+        self.eventos = (*self.subestacoes, *self.ligacoes)
         self.fusiveis = tuple(trecho for trecho in self.ligacoes if tipos.get(trecho) == "FU")
         self.seccionadoras = tuple(trecho for trecho in self.ligacoes if tipos.get(trecho) == "NF")
-        self.transferencias = tuple(
-            trecho for trecho in trechos if trecho[1] in externos and tipos.get(trecho) == "NA"
-        )
+        # A NA pode levar a um ponto externo, a outro alimentador da rede ou a outra SE.
+        self.transferencias = tuple(trecho for trecho in trechos if tipos.get(trecho) == "NA")
+        self.subestacao_de = {}
+        self.fusiveis_isolantes = {}
 
     # Recebe um nó ou um trecho orientado. Retorna o nome exibido na tabela ou no seletor.
     def rotulo(self, evento):
@@ -114,17 +121,26 @@ class RedeContinuidade:
             return " → ".join(self.nomes[no] for no in evento)
         return self.nomes.get(evento, str(evento))
 
+    # Recebe uma SE ou um trecho com falha. Retorna a SE cujo disjuntor atua para essa falha.
+    def subestacao_do_evento(self, evento):
+        return self.subestacao_de[evento[1] if isinstance(evento, tuple) else evento]
+
     # Recebe os parâmetros de falha e manobra. Retorna os resultados por caso e o motivo de
     # indisponibilidade de C, quando houver.
     def calcular(self, parametros):
-        if FONTE_ORIGINAL not in self.nos or not self.trafos:
-            raise ValueError("Adicione a SE e pelo menos um transformador na área estudada.")
+        if not self.subestacoes or not self.trafos:
+            raise ValueError("Adicione pelo menos uma SE e um transformador na área estudada.")
         trechos = [(origem, destino, None, None) for origem, destino in self.ligacoes]
         alcance = calcular_alcance(montar_adjacencia(self.nos, trechos))
+        indice = {no: i for i, no in enumerate(self.nos)}
         entradas = [destino for _, destino in self.ligacoes]
+        linhas_se = alcance[[indice[se] for se in self.subestacoes]]
         if (len(entradas) != len(self.trafos) or set(entradas) != set(self.trafos)
-                or not alcance[self.nos.index(FONTE_ORIGINAL)].all()):
-            raise ValueError("Conecte todos os trafos à SE na configuração normal, com uma entrada por nó.")
+                or not (linhas_se.sum(axis=0) == 1).all()):
+            raise ValueError("Conecte cada trafo a uma SE na configuração normal, com uma entrada por nó.")
+        # Cada nó pertence à única SE que o alcança pela matriz R.
+        self.subestacao_de = {no: self.subestacoes[int(np.argmax(linhas_se[:, i]))]
+                              for i, no in enumerate(self.nos)}
 
         taxas, reparos = [], []
         for evento in self.eventos:
@@ -133,8 +149,8 @@ class RedeContinuidade:
             taxas.append(ler_numero(taxa, f"a taxa de falha de {rotulo}"))
             reparos.append(ler_numero(reparo, f"o TR de {rotulo}", positivo=True))
 
-        mle_a = montar_mle_caso_a(len(self.trafos), reparos)
-        mle_b = montar_mle_caso_b(alcance, self.nos, self.trafos, self.ligacoes, reparos, self.fusiveis)
+        mle_a = self.montar_a(alcance, indice, reparos)
+        mle_b = self.montar_b(alcance, indice, mle_a)
         mles = {"A": mle_a, "B": mle_b}
         motivo_c = ""
         manobras = {}
@@ -151,11 +167,67 @@ class RedeContinuidade:
             )
         return resultados, motivo_c
 
+    # Recebe R, o índice dos nós e os tempos de reparo por evento. Retorna a MLE do caso A: a falha
+    # abre o disjuntor da SE correspondente e todos os trafos dela aguardam o reparo.
+    def montar_a(self, alcance, indice, reparos):
+        indices_trafos = [indice[trafo] for trafo in self.trafos]
+        mle = np.zeros((len(self.trafos), len(self.eventos)))
+        for coluna, (evento, reparo) in enumerate(zip(self.eventos, reparos)):
+            mle[:, coluna] = alcance[indice[self.subestacao_do_evento(evento)], indices_trafos] * reparo
+        return mle
+
+    # Recebe R, o índice dos nós e a MLE do caso A. Retorna a MLE do caso B, em que o fusível mais
+    # próximo a montante da falha deixa fora só os trafos a jusante dele. Registra os fusíveis que
+    # isolam a falha do restante do alimentador.
+    def montar_b(self, alcance, indice, mle_a):
+        indices_trafos = [indice[trafo] for trafo in self.trafos]
+        # A coluna de cada nó em R indica os nós a montante, incluindo ele próprio.
+        profundidades = alcance.sum(axis=0)
+        mle = mle_a.copy()
+        self.fusiveis_isolantes = {}
+        for coluna, evento in enumerate(self.eventos):
+            if not isinstance(evento, tuple):
+                continue
+            falha = indice[evento[1]]
+            candidatos = [fusivel for fusivel in self.fusiveis if alcance[indice[fusivel[1]], falha]]
+            if not candidatos:
+                continue
+            fusivel = max(candidatos, key=lambda trecho: profundidades[indice[trecho[1]]])
+            mle[:, coluna] *= alcance[indice[fusivel[1]], indices_trafos]
+            if np.any(mle[self.trafos_da_subestacao(self.subestacao_do_evento(evento)), coluna] == 0):
+                self.fusiveis_isolantes[evento] = fusivel
+        return mle
+
+    # Recebe uma SE. Retorna a máscara dos trafos que ela alimenta na configuração normal.
+    def trafos_da_subestacao(self, subestacao):
+        return np.array([self.subestacao_de[trafo] == subestacao for trafo in self.trafos])
+
+    # Recebe a NF e a NA de um par. Retorna a SE da NF e o setor que continua ligado a ela após a
+    # abertura da NF. Lança ValueError se a NA não atender o setor isolado sem paralelo nem ciclo.
+    def verificar_par(self, nf, na):
+        subestacao = self.subestacao_de[nf[1]]
+        abertas = tuple(trecho for trecho in self.ligacoes if trecho != nf)
+        fontes = (subestacao,)
+        seccionado = verificar_radialidade(self.nos, abertas, fontes)
+        setor_original = {no for no in self.nos if seccionado[no] == subestacao}
+        setor_isolado = {no for no in self.nos
+                         if self.subestacao_de[no] == subestacao and no not in setor_original}
+
+        # Com o disjuntor da SE aberto pela falha, a NA fecha e só as demais fontes ficam ativas.
+        outras_fontes = (*(se for se in self.subestacoes if se != subestacao), *self.externos)
+        todos = (*self.nos, *self.externos)
+        transferido = verificar_radialidade(todos, (*abertas, na), outras_fontes)
+        if (any(transferido[no] is None for no in setor_isolado)
+                or any(transferido[no] is not None for no in setor_original)):
+            raise ValueError(f"A NA {self.rotulo(na)} não atende o setor isolado pela NF {self.rotulo(nf)}.")
+        return subestacao, setor_original
+
     # Recebe a MLE do caso B e os parâmetros de manobra. Retorna a MLE de C e o par aplicado em cada
     # falha com restabelecimento. No automático, prioriza mais trafos e depois a menor soma de tempos.
     def montar_c(self, mle_b, parametros):
         if not self.seccionadoras or not self.transferencias:
-            raise ValueError("Instale uma NF interna e uma NA ligada a um ponto externo para calcular o restabelecimento automático.")
+            raise ValueError("Instale uma NF interna e uma NA ligada a um ponto externo, a outro alimentador "
+                             "ou a outra SE para calcular o restabelecimento automático.")
         if parametros.automatico:
             pares = product(self.seccionadoras, self.transferencias)
         else:
@@ -170,22 +242,33 @@ class RedeContinuidade:
         par_valido = False
         for nf, na in pares:
             try:
-                setor_original, _ = verificar_transferencia(self.nos, self.ligacoes, nf, na[0])
+                subestacao, setor_original = self.verificar_par(nf, na)
             except ValueError:
                 if not parametros.automatico:
                     raise
                 continue
             par_valido = True
-            candidata = montar_mle_caso_c(mle_b, self.trafos, self.ligacoes, setor_original, ts, tt)
-            # Se o reparo terminar primeiro, o trafo volta pelo trajeto normal.
-            np.minimum(candidata, mle_b, out=candidata)
-            for coluna, (falha, tempos) in enumerate(zip(self.eventos, candidata.T)):
+            trafos_se = self.trafos_da_subestacao(subestacao)
+            no_setor_original = np.array([trafo in setor_original for trafo in self.trafos])
+            for coluna, falha in enumerate(self.eventos):
+                # O par só manobra falhas da mesma SE. Falha isolada por fusível mantém o caso B.
+                if self.subestacao_do_evento(falha) != subestacao or falha in self.fusiveis_isolantes:
+                    continue
+                tempos = mle_b[:, coluna].copy()
+                origem = falha[0] if isinstance(falha, tuple) else falha
+                if origem in setor_original:
+                    # A falha fica do lado da SE: o setor isolado passa para a fonte alternativa.
+                    tempos[trafos_se & ~no_setor_original] = tt
+                else:
+                    # A falha fica no setor isolado: a SE religa o próprio setor após o seccionamento.
+                    tempos[trafos_se & no_setor_original] = ts
+                # Se o reparo terminar primeiro, o trafo volta pelo trajeto normal.
+                np.minimum(tempos, mle_b[:, coluna], out=tempos)
                 quantidade = int(np.count_nonzero(tempos < mle_b[:, coluna]))
                 if not quantidade:
                     continue
                 criterio = (quantidade, -fsum(tempos))
                 if criterio > melhores[coluna]:
-                    origem = falha[0] if isinstance(falha, tuple) else FONTE_ORIGINAL
                     melhores[coluna] = criterio
                     mle_c[:, coluna] = tempos
                     manobras[falha] = ManobraRestabelecimento(nf, na, origem in setor_original, quantidade)
@@ -432,8 +515,10 @@ class TelaContinuidade:
         ttk.Label(controles, text="Falha exibida", style="SecaoPainel.TLabel").pack(
             side="left", padx=(0, 10))
         self.falhas = {self.rede.rotulo(evento): evento for evento in self.rede.eventos}
-        inicial = self.parametros.nf if self.parametros.nf in self.rede.eventos else FONTE_ORIGINAL
-        self.falha = tk.StringVar(master=self.janela, value=self.rede.rotulo(inicial))
+        inicial = self.parametros.nf if self.parametros.nf in self.rede.eventos else next(
+            iter(self.rede.eventos), None)
+        self.falha = tk.StringVar(master=self.janela,
+                                  value="" if inicial is None else self.rede.rotulo(inicial))
         seletor = ttk.Combobox(controles, values=tuple(self.falhas), textvariable=self.falha,
                               state="readonly", width=24)
         seletor.pack(side="left")
@@ -442,7 +527,7 @@ class TelaContinuidade:
         self.resumo_manobra = tk.StringVar(master=self.janela)
         ttk.Label(self.aba_operacao, textvariable=self.resumo_manobra, wraplength=670,
                   style="PainelSub.TLabel").pack(anchor="w", pady=(0, 5))
-        ttk.Label(self.aba_operacao, text="Azul  SE     Verde  Fonte alternativa     Cinza  Sem atendimento",
+        ttk.Label(self.aba_operacao, text=legenda_fontes(self.rede),
                   style="PainelSub.TLabel").pack(side="bottom", anchor="w")
         ttk.Label(self.aba_operacao, text="FU  Fusível     NF / NA  Chaves     ×  Falta",
                   style="PainelSub.TLabel").pack(side="bottom", anchor="w")
