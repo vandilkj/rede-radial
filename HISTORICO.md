@@ -6,7 +6,8 @@
 - Rede base e proteção com fusíveis: a falha numa SE ou num trecho só interrompe os trafos dessa SE.
 - Restabelecimento automático: a NA pode ligar o setor isolado a um ponto externo, a outro alimentador ou diretamente a outra SE.
 - Na aba Operação da rede, cada SE tem uma cor e a transferência mostra qual fonte assumiu cada setor.
-- Novo template Duas subestações interligadas. Diagramas com uma SE dão os mesmos resultados da versão 1.1.0.
+- Novos templates com várias SEs: Duas subestações interligadas, Três subestações em anel aberto (uma SE socorrida por duas vizinhas), Socorro pela barra de outra SE (NA ligada à barra e setor isolado ramificado) e Subestação sem chave de manobra (SE só com fusíveis, sem restabelecimento).
+- Diagramas com uma SE dão os mesmos resultados da versão 1.1.0.
 
 ## 1.1.0
 

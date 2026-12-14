@@ -15,7 +15,7 @@ Desenvolvido como trabalho da disciplina de Smart Grids (tema: Self Healing na D
 
 ## Download
 
-O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.2.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os cinco exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
+O executável para Windows está na página de [Releases](https://github.com/vandilkj/rede-radial/releases/latest). Basta baixar `Rede_Radial_v1.2.0.exe` e abrir com dois cliques; não é preciso instalar Python. Os oito exemplos já vêm no executável, e diagramas salvos na pasta `templates` ao lado do `.exe` também aparecem no menu.
 
 ## Execução a partir do código
 
@@ -37,6 +37,15 @@ Os eventos de falha são cada SE e cada trecho fechado, e a MLE tem uma coluna p
 - **Rede base (A):** cada SE tem o próprio disjuntor. Uma falha na SE *k* ou num trecho alimentado por ela interrompe, até o reparo, os trafos da linha de *k* em R. Os trafos das outras SEs ficam com 0 nessa coluna.
 - **Proteção com fusíveis (B):** igual à anterior, mas o fusível mais próximo a montante da falha deixa fora só os trafos a jusante dele. Como o fusível está no alimentador da própria SE, as demais SEs não são afetadas.
 - **Restabelecimento automático (C):** para um par NF e NA, a NF pertence ao alimentador de uma SE *k* e só manobra falhas dessa SE. Com a NF aberta, o lado ligado a *k* volta em TS quando a falha está no setor isolado. Quando a falha está do lado de *k*, o setor isolado é transferido em TT pela NA, que pode levar a um ponto externo, a um trafo de outro alimentador ou diretamente à barra de outra SE. Ao fechar a NA, ficam ativas só as outras SEs e os pontos externos. O par só vale se o setor isolado inteiro passar a ser atendido sem fechar ciclo nem colocar fontes em paralelo, e sem energizar o lado com falha. No modo automático, cada falha usa o par que restabelece mais trafos e, no empate, a menor soma de tempos.
+
+Os templates mostram os casos particulares:
+
+| Template | O que mostra |
+| --- | --- |
+| Duas subestações interligadas | Uma NA para ponto externo e outra entre as SEs; a SE2 é socorrida pela SE1 pela interligação. |
+| Três subestações em anel aberto | O Posto liga duas NAs, e a SE2 pode ser socorrida pela SE1 ou pela SE3. |
+| Socorro pela barra de outra SE | A NA vai direto à barra da SE2, que realimenta um setor isolado com ramificação. |
+| Subestação sem chave de manobra | A SE2 só tem fusível; a NA socorre a SE1, mas não há como isolar e transferir a SE2. |
 
 DIC e FIC são as somas das linhas da MLE ponderada pelas taxas, contando só interrupções acima de 3 minutos, como no caso de uma SE. Com uma única SE, os resultados são os mesmos da versão 1.1.0.
 

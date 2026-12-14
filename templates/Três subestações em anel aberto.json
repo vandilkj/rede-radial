@@ -1,0 +1,182 @@
+{
+  "versao": 1,
+  "nos": [
+    {
+      "id": "SE",
+      "x": 0.06,
+      "y": 0.3
+    },
+    {
+      "id": 1,
+      "x": 0.22,
+      "y": 0.3,
+      "nome": "Centro",
+      "potencia_kva": 300
+    },
+    {
+      "id": 2,
+      "x": 0.4,
+      "y": 0.3,
+      "nome": "Hospital",
+      "potencia_kva": 225
+    },
+    {
+      "id": 3,
+      "x": 0.22,
+      "y": 0.75,
+      "nome": "Escola",
+      "potencia_kva": 150
+    },
+    {
+      "id": "SE2",
+      "x": 0.94,
+      "y": 0.3,
+      "falha": {
+        "taxa_por_ano": "0,5",
+        "reparo_h": "4"
+      }
+    },
+    {
+      "id": 4,
+      "x": 0.78,
+      "y": 0.3,
+      "nome": "Indústria",
+      "potencia_kva": 500
+    },
+    {
+      "id": 5,
+      "x": 0.6,
+      "y": 0.3,
+      "nome": "Posto",
+      "potencia_kva": 75
+    },
+    {
+      "id": "SE3",
+      "x": 0.94,
+      "y": 0.75,
+      "falha": {
+        "taxa_por_ano": "0,8",
+        "reparo_h": "6"
+      }
+    },
+    {
+      "id": 6,
+      "x": 0.78,
+      "y": 0.75,
+      "nome": "Rural",
+      "potencia_kva": 112.5
+    },
+    {
+      "id": 7,
+      "x": 0.6,
+      "y": 0.75,
+      "nome": "Vila",
+      "potencia_kva": 75
+    }
+  ],
+  "trechos": [
+    {
+      "de": "SE",
+      "para": 1,
+      "comprimento_km": 2.0,
+      "falha": {
+        "taxa_por_ano": "1,2",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 2,
+      "comprimento_km": 1.5,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "0,9",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 1,
+      "para": 3,
+      "comprimento_km": 0.8,
+      "dispositivo": "FU",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "0,48",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": "SE2",
+      "para": 4,
+      "comprimento_km": 1.6,
+      "falha": {
+        "taxa_por_ano": "0,96",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": 4,
+      "para": 5,
+      "comprimento_km": 1.2,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "0,72",
+        "reparo_h": "2"
+      }
+    },
+    {
+      "de": "SE3",
+      "para": 6,
+      "comprimento_km": 3.0,
+      "falha": {
+        "taxa_por_ano": "1,8",
+        "reparo_h": "3"
+      }
+    },
+    {
+      "de": 6,
+      "para": 7,
+      "comprimento_km": 2.5,
+      "dispositivo": "NF",
+      "fechado": true,
+      "falha": {
+        "taxa_por_ano": "1,5",
+        "reparo_h": "3"
+      }
+    },
+    {
+      "de": 2,
+      "para": 5,
+      "comprimento_km": 1.4,
+      "dispositivo": "NA",
+      "fechado": false
+    },
+    {
+      "de": 5,
+      "para": 7,
+      "comprimento_km": 1.8,
+      "dispositivo": "NA",
+      "fechado": false
+    }
+  ],
+  "continuidade": {
+    "ts_h": "0,01",
+    "tt_h": "0,02",
+    "automatico": true,
+    "nota": "Três SEs em anel aberto: o Posto liga as duas NAs, e a SE2 pode ser socorrida pela SE1 ou pela SE3.",
+    "falha_se": {
+      "taxa_por_ano": "0,5",
+      "reparo_h": "4"
+    },
+    "nf": [
+      4,
+      5
+    ],
+    "na": [
+      2,
+      5
+    ]
+  }
+}
